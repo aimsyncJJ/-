@@ -1,0 +1,57 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101827"><title>Solana Paper Bot</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--line:#26364d;--muted:#91a3ba;--text:#edf4ff;--green:#42d392;--red:#ff7185;--amber:#ffc66d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,sans-serif;padding:env(safe-area-inset-top) 13px 28px}header{padding:20px 2px 12px}h1{font-size:21px;margin:0 0 5px}.muted,.tiny{color:var(--muted);font-size:12px;line-height:1.5}.pill{border:1px solid var(--line);border-radius:30px;padding:5px 9px;font-size:10px;color:var(--amber)}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px;margin-bottom:10px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.metric{font-size:21px;font-weight:750;margin-top:5px}.label{font-size:11px;color:var(--muted)}h2{font-size:15px;margin:2px 0 10px}.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.up{color:var(--green)}.down{color:var(--red)}.notice{background:#2c261a;border:1px solid #66502b;border-radius:12px;padding:11px;font-size:12px;line-height:1.55;color:#ffe0a6;margin-bottom:10px}button,select,input{font:inherit;border-radius:10px;border:1px solid var(--line);background:#17263b;color:var(--text);padding:11px}button{font-weight:650;flex:1;min-width:100px}button.primary{background:#2459a8}button.stop{background:#462332}button:disabled{opacity:.4}label{font-size:12px;color:var(--muted);display:block;margin:8px 0}input{width:100%;margin-top:5px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}.item{border-top:1px solid var(--line);padding:10px 0}.item:first-child{border:0}.tag{font-size:10px;background:#24364e;padding:3px 6px;border-radius:5px}table{width:100%;font-size:12px;border-collapse:collapse}td,th{text-align:left;padding:8px 4px;border-bottom:1px solid var(--line)}th{color:var(--muted)}.log{max-height:170px;overflow:auto;font:11px ui-monospace,monospace;line-height:1.6;color:#b8c9dd}a{color:#83b8ff}footer{text-align:center;color:var(--muted);font-size:11px;padding:14px}
+</style></head><body>
+<header><div class="row"><div><h1>Solana Paper Trading Bot</h1><div class="muted">実市場データを使う仮想売買・iPhone版</div></div><span class="pill">REAL MONEY OFF</span></div></header>
+<div class="notice"><b>安全設計：</b>ウォレット接続・秘密鍵・署名・実注文機能はありません。売買は仮想記録のみ。iPhoneではSafariを閉じたり画面ロック・バックグラウンド移行すると監視が止まる場合があります。常時稼働ではありません。</div>
+<div class="grid">
+<div class="card"><div class="label">仮想資産合計</div><div class="metric" id="equity">$133.70</div><div class="tiny" id="pnl">損益 $0.00</div></div>
+<div class="card"><div class="label">利用可能現金</div><div class="metric" id="cash">$133.70</div><div class="tiny" id="held">保有 0銘柄</div></div>
+<div class="card"><div class="label">決済済み取引</div><div class="metric" id="trades">0</div><div class="tiny" id="winrate">勝率 —</div></div>
+<div class="card"><div class="label">最大ドローダウン</div><div class="metric" id="mdd">0.00%</div><div class="tiny">概算</div></div></div>
+<div class="card"><h2>運転設定</h2><div class="grid">
+<label>開始資金 USD<input id="capital" type="number" min="10" value="133.70" step=".01"></label>
+<label>購入額（現金比）<select id="allocation"><option value=".05">5%</option><option value=".1" selected>10%</option><option value=".15">15%</option></select></label>
+<label>損切り<select id="sl"><option value="-.05">-5%</option><option value="-.08" selected>-8%</option><option value="-.1">-10%</option></select></label>
+<label>利確<select id="tp"><option value=".08">+8%</option><option value=".12" selected>+12%</option><option value=".2">+20%</option></select></label></div>
+<div class="tiny">固定スクリーニング条件：流動性 $20,000以上、24h出来高 $50,000以上、1h取引20件以上、1h価格変化+2%以上。最大3ポジション。仮想約定では片道0.3%の手数料と0.5%のスリッページを仮定。実際の約定価格とは異なります。</div>
+<div class="actions"><button id="start" class="primary">自動仮想売買開始</button><button id="stop" class="stop" disabled>停止</button><button id="reset">初期化</button></div><div class="tiny" id="status">停止中。開始ボタンで監視します。</div></div>
+<div class="card"><div class="row"><h2>監視候補（Solana）</h2><button id="scan" style="flex:0 0 auto">今すぐ更新</button></div><div class="tiny" id="feed">市場データを取得します。</div><div id="candidates" class="tiny"></div></div>
+<div class="card"><h2>保有ポジション</h2><div id="positions" class="tiny">保有なし</div></div>
+<div class="card"><h2>取引履歴</h2><div id="history" class="tiny">履歴なし</div></div>
+<div class="card"><h2>イベントログ</h2><div id="logs" class="log">準備完了</div></div>
+<footer>Market data: DEX Screener public API · 仮想売買専用 · データはこのブラウザ内に保存</footer>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),KEY='solana-paperbot-v1';
+let s={initial:133.7,cash:133.7,positions:[],history:[],logs:[],peak:133.7,mdd:0},candidates=[],running=false,timer=null,busy=false;
+const money=n=>'$'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),percent=n=>(100*n).toFixed(2)+'%';
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function save(){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
+function log(x){s.logs.unshift(new Date().toLocaleTimeString()+' '+x);s.logs=s.logs.slice(0,80);$('logs').innerHTML=s.logs.map(esc).join('<br>');save()}
+function equity(){return s.cash+s.positions.reduce((a,p)=>a+p.qty*(p.price||p.entry),0)}
+function render(){let e=equity(),p=e-s.initial,w=s.history.filter(x=>x.pnl>0).length;
+$('equity').textContent=money(e);$('cash').textContent=money(s.cash);$('pnl').innerHTML=`損益 <span class="${p>=0?'up':'down'}">${money(p)} (${percent(p/s.initial)})</span>`;$('held').textContent='保有 '+s.positions.length+'銘柄';$('trades').textContent=s.history.length;$('winrate').textContent=s.history.length?'勝率 '+percent(w/s.history.length):'勝率 —';$('mdd').textContent=percent(s.mdd);
+$('positions').innerHTML=s.positions.length?s.positions.map(p=>{let r=(p.price-p.entry)/p.entry;return `<div class="item"><div class="row"><b>${esc(p.symbol)}</b><b class="${r>=0?'up':'down'}">${percent(r)}</b></div><div class="tiny">評価額 ${money(p.qty*p.price)} · 投入 ${money(p.cost)}<br><a href="${esc(p.url)}" target="_blank" rel="noopener">DEX Screener</a></div><button data-sell="${esc(p.address)}" style="width:100%;margin-top:6px">仮想売却</button></div>`}).join(''):'保有なし';
+$('history').innerHTML=s.history.length?'<table><tr><th>銘柄</th><th>損益</th><th>理由</th></tr>'+s.history.slice(0,25).map(h=>`<tr><td>${esc(h.symbol)}</td><td class="${h.pnl>=0?'up':'down'}">${money(h.pnl)}</td><td>${esc(h.reason)}</td></tr>`).join('')+'</table>':'履歴なし';$('logs').innerHTML=s.logs.map(esc).join('<br>')}
+async function get(url){let r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+function best(a){return(a||[]).filter(p=>p.chainId==='solana'&&p.baseToken&&Number(p.priceUsd)>0&&p.liquidity?.usd>0).sort((x,y)=>(y.liquidity?.usd||0)-(x.liquidity?.usd||0))[0]}
+async function price(address){let a=await get('https://api.dexscreener.com/token-pairs/v1/solana/'+encodeURIComponent(address)),p=best(a);return p?Number(p.priceUsd):null}
+async function refreshPrices(){for(let p of s.positions){try{let v=await price(p.address);if(v>0)p.price=v}catch(e){}}let e=equity();s.peak=Math.max(s.peak,e);s.mdd=Math.max(s.mdd,(s.peak-e)/s.peak);save();render()}
+function buy(c){if(s.positions.length>=3||s.positions.some(p=>p.address===c.baseToken.address))return;let amount=Math.min(s.cash*Number($('allocation').value),s.cash);if(amount<2)return;let px=Number(c.priceUsd),fill=px*1.005,cost=amount*.997;if(!px)return;s.cash-=amount;s.positions.push({address:c.baseToken.address,symbol:c.baseToken.symbol,entry:fill,price:fill,qty:cost/fill,cost:amount,url:c.url});log('仮想購入 '+c.baseToken.symbol+' '+money(amount));save();render()}
+function sell(addr,reason='手動決済'){let i=s.positions.findIndex(p=>p.address===addr);if(i<0)return;let p=s.positions[i],out=p.qty*p.price*.995*.997,pnl=out-p.cost;s.cash+=out;s.history.unshift({symbol:p.symbol,pnl,reason});s.positions.splice(i,1);log('仮想売却 '+p.symbol+' 損益 '+money(pnl)+' '+reason);save();render()}
+function auto(){for(let p of [...s.positions]){let r=(p.price-p.entry)/p.entry;if(r<=Number($('sl').value))sell(p.address,'損切り');else if(r>=Number($('tp').value))sell(p.address,'利確')}for(let c of candidates){if(s.positions.length>=3)break;buy(c)}}
+async function scan(){if(busy)return;busy=true;$('scan').disabled=true;try{$('feed').textContent='取得中…';let profiles=await get('https://api.dexscreener.com/token-profiles/latest/v1'),tokens=(Array.isArray(profiles)?profiles:[]).filter(x=>x.chainId==='solana').slice(0,18),found=[];
+for(let i=0;i<tokens.length;i+=3){let group=await Promise.all(tokens.slice(i,i+3).map(async t=>{try{return await get('https://api.dexscreener.com/token-pairs/v1/solana/'+encodeURIComponent(t.tokenAddress))}catch(e){return []}}));for(let a of group){let p=best(a);if(!p)continue;let h=p.txns?.h1||{},tx=(h.buys||0)+(h.sells||0),v=p.volume?.h24||0,ch=p.priceChange?.h1||0;if(p.liquidity.usd>=20000&&v>=50000&&tx>=20&&ch>=2)found.push({...p,txCount:tx,vol24:v,change1h:ch})}}
+candidates=found.sort((a,b)=>b.change1h-a.change1h).slice(0,10);$('feed').textContent=`${new Date().toLocaleTimeString()} 更新 · ${tokens.length}銘柄確認 · 条件通過 ${candidates.length}件`;
+$('candidates').innerHTML=candidates.length?candidates.map(p=>`<div class="item"><div class="row"><b>${esc(p.baseToken.symbol)} / ${esc(p.quoteToken.symbol)}</b><span class="up">+${Number(p.change1h).toFixed(1)}% / 1h</span></div><div class="tiny">価格 ${money(p.priceUsd)} · 流動性 ${money(p.liquidity.usd)} · 24h出来高 ${money(p.vol24)} · 1h取引 ${p.txCount}<br><a href="${esc(p.url)}" target="_blank" rel="noopener">チャートを確認</a></div><button data-buy="${esc(p.baseToken.address)}" style="width:100%;margin-top:6px">仮想購入</button></div>`).join(''):'条件を満たす候補なし。';await refreshPrices();if(running)auto();log('スキャン完了：'+tokens.length+'銘柄、候補'+candidates.length)}catch(e){$('feed').textContent='取得エラー：'+e.message+'。通信/API制限を確認してください。';log('取得失敗 '+e.message)}finally{busy=false;$('scan').disabled=false;render()}}
+function start(){if(running)return;running=true;$('start').disabled=true;$('stop').disabled=false;$('status').textContent='稼働中。Safariを開いたままにしてください。';log('自動仮想売買開始');scan();timer=setInterval(scan,60000)}
+function stop(){running=false;clearInterval(timer);timer=null;$('start').disabled=false;$('stop').disabled=true;$('status').textContent='停止中。保有ポジションは保持されます。';log('停止')}
+$('start').onclick=start;$('stop').onclick=stop;$('scan').onclick=scan;
+$('reset').onclick=()=>{if(confirm('残高・保有・履歴を消去して初期化しますか？')){stop();let n=Math.max(10,Number($('capital').value)||133.7);s={initial:n,cash:n,positions:[],history:[],logs:[],peak:n,mdd:0};save();log('初期化完了');render()}};
+$('capital').onchange=()=>{if(s.positions.length||s.history.length){alert('取引後は変更できません。初期化してください。');$('capital').value=s.initial;return}let n=Math.max(10,Number($('capital').value)||133.7);s.initial=s.cash=s.peak=n;save();render()};
+$('positions').onclick=e=>{let b=e.target.closest('[data-sell]');if(b)sell(b.dataset.sell)};$('candidates').onclick=e=>{let b=e.target.closest('[data-buy]');if(b){let c=candidates.find(x=>x.baseToken.address===b.dataset.buy);if(c)buy(c)}};
+try{let old=JSON.parse(localStorage.getItem(KEY)||'null');if(old){s={...s,...old};$('capital').value=s.initial}}catch(e){}render();scan();
+})();
+</script></body></html>
